@@ -8,11 +8,13 @@ are plain WPF storyboards, there is no third party animation library. The reposi
 example, it is **not** published as a NuGet package: no `GeneratePackageOnBuild`, no push script,
 no installer. Consumers copy the project or reference it.
 
-One solution `src/PageTransitionsDemo.sln` with exactly two projects:
+One solution `src/PageTransitionsDemo.sln` with exactly three projects:
 
 - `src/WpfPageTransitions/WpfPageTransitions.csproj`, `OutputType` `Library`, the actual control.
 - `src/WpfPageTransitionDemo/WpfPageTransitionDemo.csproj`, `OutputType` `WinExe`, the demo. It
   references the library by project reference.
+- `src/WpfPageTransitions.Tests/WpfPageTransitions.Tests.csproj`, MSTest, added in version
+  1.0.8.0.
 
 Layout inside `src/WpfPageTransitions`:
 
@@ -34,6 +36,25 @@ copy of `License.txt`. The main window fills a combo box from
 `Enum.GetNames(typeof(PageTransitionType))` and pushes a fresh `NewPage` into the control on every
 button click.
 
+Layout inside `src/WpfPageTransitions.Tests`:
+
+- `PageTransitionTests.cs`: the control itself. Covered: the default transition type, reading the
+  transition type back, the first page, a second page replacing the first, a page requested while a
+  transition is running, three pages requested in one go, the neutral values of the presenter after
+  a transition, and a call from a background thread.
+- `PageTransitionTypeTests.cs`: for every value of `PageTransitionType` both `{Value}In` and
+  `{Value}Out` exist in the resources of the control, plus the list of the nine known names. That is
+  the test that catches a new enum member without matching storyboards.
+- `ConverterTests.cs`: the four converters, including the integer zero they return for null and the
+  `ConvertBack` methods that throw.
+- `StaTestRunner.cs`: runs a test body on a fresh STA thread and rethrows its exception on the
+  calling thread, so that a failed assertion still fails the test. A `DependencyObject` cannot be
+  created anywhere else.
+- `TransitionHost.cs`: puts the control into a real window outside the visible desktop area, pumps
+  the dispatcher while the animations run and records which page was shown when. Without a shown
+  window the pages are never loaded and the control never animates.
+- `GlobalUsings.cs`: all usings of the test project.
+
 Repository root: `README.md` (the only user documentation), `Changelog.md`, `License.txt` (MIT),
 `.gitattributes` and `.gitignore`. There is no `Updating.md`, no `HowToUse.md` and no screenshots.
 
@@ -44,14 +65,19 @@ dotnet build src/PageTransitionsDemo.sln
 ```
 
 ```powershell
+dotnet test src/PageTransitionsDemo.sln
+```
+
+```powershell
 dotnet run --project src/WpfPageTransitionDemo/WpfPageTransitionDemo.csproj
 ```
 
-- Single target framework `net10.0-windows` in both projects, no multi-targeting.
-  `RuntimeIdentifiers` is `win-x64` and `UseWPF` is on in both.
-- All build properties live directly in the two `.csproj` files and are duplicated there. There is
+- Single target framework `net10.0-windows` in all three projects, no multi-targeting.
+  `RuntimeIdentifiers` is `win-x64` in the library and the demo, the test project has none. `UseWPF`
+  is on everywhere, the test project included, because it instantiates the control.
+- All build properties live directly in the three `.csproj` files and are duplicated there. There is
   **no** `Directory.Build.props` in this repository.
-- `TreatWarningsAsErrors` is enabled in both projects, so every warning breaks the build, NuGet
+- `TreatWarningsAsErrors` is enabled in all projects, so every warning breaks the build, NuGet
   warnings (`NU****`) from restore included. A clean build reports zero warnings, keep it that way.
 - `NU1803` (HTTP source usage during restore) is the one warning suppressed via `NoWarn`. Fix
   warnings instead of extending that list. `NuGetAudit` and `NuGetAuditMode=all` are on, so a
@@ -61,9 +87,14 @@ dotnet run --project src/WpfPageTransitionDemo/WpfPageTransitionDemo.csproj
 - Restore needs nuget.org. If a private feed is configured globally on the machine and answers 404
   for public packages, restore fails with `NU1301`. Then build with an explicit source:
   `dotnet build src/PageTransitionsDemo.sln --source https://api.nuget.org/v3/index.json`.
-- There is no test project. A behaviour change of the control is verified by running the demo,
-  picking a transition type in the combo box and clicking "Next Page". Never claim a run happened
-  without running it.
+- Tests are MSTest, in the single test project `src/WpfPageTransitions.Tests`, which follows the
+  same package set as the sibling repositories: `Microsoft.NET.Test.Sdk`, `MSTest.TestAdapter`,
+  `MSTest.TestFramework`, `coverlet.collector` and `GitVersion.MsBuild`. `dotnet test` runs 16
+  tests, they need no network and no fixture outside the repository. They are Windows only, they
+  open a real window outside the visible desktop area and wait for real animations, so a run takes
+  about ten seconds and needs a desktop session. Never claim a test run happened without running it.
+- Beyond the tests, a behaviour change of the control is verified by running the demo, picking a
+  transition type in the combo box and clicking "Next Page".
 
 ## Code conventions
 
@@ -120,7 +151,9 @@ Do not silently "clean up" these, they are existing behaviour:
   `PageTransition.xaml`. `WidthConverter` is byte for byte the same calculation (`value / 2`),
   `HeightConverter` divides by four and `InvertConverter` negates. They are public types of a
   library, so removing them would be a breaking change for anyone who references them, and they
-  cost nothing.
+  cost nothing. All four answer a null value with the literal `0`, which is an `int` while every
+  other return value is a `double`. WPF converts that on its way into the transform, so it never
+  showed up as a problem.
 - **The pending pages are a queue, and one transition runs at a time.** `ShowPage` only enqueues,
   the state machine in the code behind runs `Out`, swaps the content, runs `In` and only then picks
   up the next queued page. Up to version 1.0.7.0 this was a `Stack` without any guard, so two
