@@ -19,8 +19,8 @@ Layout inside `src/WpfPageTransitions`:
 - `PageTransition.xaml` plus `PageTransition.xaml.cs`: the control. The XAML holds the eighteen
   storyboards (an `In` and an `Out` one per transition type) and a `ContentControl` named
   `ContentPresenter` whose `RenderTransform` is a `TransformGroup` of scale, skew, rotate and
-  translate. The code behind owns the pending pages and runs `Out`, swaps the content and runs
-  `In`.
+  translate. The code behind owns the queue of pending pages and the state machine that runs
+  `Out`, swaps the content and runs `In`.
 - `PageTransitionType.cs`: the enum with the nine transition types. Its member names are part of
   the file format of the XAML, see the quirk about the storyboard keys below.
 - `CenterConverter.cs`, `WidthConverter.cs`, `HeightConverter.cs`, `InvertConverter.cs`: four
@@ -121,10 +121,19 @@ Do not silently "clean up" these, they are existing behaviour:
   `HeightConverter` divides by four and `InvertConverter` negates. They are public types of a
   library, so removing them would be a breaking change for anyone who references them, and they
   cost nothing.
-- **The `Out` storyboard is cloned before it runs.** The resource is a shared instance and the code
-  attaches a `Completed` handler to it, so it clones first. Attaching to the resource itself would
-  add one handler per transition and never remove it. The `In` storyboard needs no handler and runs
-  straight from the resource.
+- **The pending pages are a queue, and one transition runs at a time.** `ShowPage` only enqueues,
+  the state machine in the code behind runs `Out`, swaps the content, runs `In` and only then picks
+  up the next queued page. Up to version 1.0.7.0 this was a `Stack` without any guard, so two
+  clicks in quick succession ended on the older page and a third one on the oldest. Keep the guard
+  when touching that code, and keep the `In` storyboard running, it is what puts `Margin` and
+  `Opacity` of the presenter back to their neutral values after the `Out` storyboard left them at
+  the end of the animation.
+- **`ShowPage` marshals to the dispatcher itself.** It may be called from any thread, everything
+  including the queue access happens inside `Dispatcher.Invoke`. Called from the UI thread, which is
+  the normal case, `Invoke` runs inline, so this costs nothing there.
+- **Both storyboards are cloned before they run.** The resources are shared instances, and the code
+  attaches a `Completed` handler, so it clones first. Attaching to the resource itself would add one
+  handler per transition and never remove it.
 - **The demo prints nothing and has no logic.** `App.xaml.cs` is an empty partial class,
   `StartupUri` in `App.xaml` does the work. Judge a run by the window and the animation, not by
   stdout.
