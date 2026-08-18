@@ -47,7 +47,7 @@ dotnet build src/PageTransitionsDemo.sln
 dotnet run --project src/WpfPageTransitionDemo/WpfPageTransitionDemo.csproj
 ```
 
-- Single target framework `net9.0-windows` in both projects, no multi-targeting.
+- Single target framework `net10.0-windows` in both projects, no multi-targeting.
   `RuntimeIdentifiers` is `win-x64` and `UseWPF` is on in both.
 - All build properties live directly in the two `.csproj` files and are duplicated there. There is
   **no** `Directory.Build.props` in this repository.
