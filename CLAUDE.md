@@ -55,8 +55,9 @@ Layout inside `src/WpfPageTransitions.Tests`:
   window the pages are never loaded and the control never animates.
 - `GlobalUsings.cs`: all usings of the test project.
 
-Repository root: `README.md` (the only user documentation), `Changelog.md`, `License.txt` (MIT),
-`.gitattributes` and `.gitignore`. There is no `Updating.md`, no `HowToUse.md` and no screenshots.
+Repository root: `README.md` (the only user documentation, with the usage sample), `Changelog.md`,
+`License.txt` (MIT), `.gitattributes` and `.gitignore`. There is no `Updating.md`, no `HowToUse.md`
+and no screenshots.
 
 ## Build
 
@@ -172,8 +173,6 @@ Do not silently "clean up" these, they are existing behaviour:
   stdout.
 - **AppVeyor badge without CI in the repository.** `README.md` links an AppVeyor build that is
   configured outside of this repository. There is no `.github` folder and no pipeline file here.
-  The README also calls the repository "an executable" although the interesting artifact is the
-  library.
 - **`README.md` is spelled in capitals** here, while the sibling repositories use `Readme.md`.
   Renaming it would break the links in the badges section.
 - **`src/PageTransitionsDemo.sln.DotSettings`** is tracked and holds nothing but a ReSharper user
